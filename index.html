@@ -1,0 +1,1241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>OPT Operation Console</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { background: #0a0a0a; font-family: 'Segoe UI', sans-serif; }
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: #111; }
+    ::-webkit-scrollbar-thumb { background: #333; border-radius: 3px; }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(12px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes pulseGlow {
+      0%,100% { box-shadow: 0 0 6px rgba(34,197,94,0.3); }
+      50%      { box-shadow: 0 0 18px rgba(34,197,94,0.7); }
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .fade-in { animation: fadeIn 0.4s ease forwards; }
+    .status-dot {
+      display: inline-block; width: 8px; height: 8px;
+      background: #22c55e; border-radius: 50%;
+      animation: pulseGlow 2s infinite;
+    }
+    .spinner {
+      display: inline-block; width: 16px; height: 16px;
+      border: 2px solid #333; border-top-color: #3b82f6;
+      border-radius: 50%; animation: spin 0.7s linear infinite;
+      vertical-align: middle; margin-right: 6px;
+    }
+    .folder-card {
+      background: #161616;
+      border: 1px solid rgba(255,255,255,0.07);
+      border-radius: 18px; padding: 20px;
+      transition: all 0.2s; animation: fadeIn 0.4s ease;
+    }
+    .folder-card:hover {
+      border-color: rgba(59,130,246,0.4);
+      transform: translateY(-2px);
+    }
+    .panel { display: none; }
+    .panel.active { display: block; animation: fadeIn 0.35s ease; }
+    .sidebar-item {
+      padding: 9px 14px; border-radius: 12px; cursor: pointer;
+      font-size: 0.85rem; color: #888;
+      display: flex; align-items: center; gap: 10px;
+      transition: all 0.2s; border: none; background: none;
+      width: 100%; text-align: left;
+    }
+    .sidebar-item:hover { background: rgba(255,255,255,0.05); color: #fff; }
+    .sidebar-item.active { background: rgba(59,130,246,0.15); color: #60a5fa; }
+    .card-btn {
+      padding: 24px; border-radius: 24px; text-align: left;
+      transition: all 0.2s; cursor: pointer; border: none; width: 100%;
+    }
+    .card-btn:hover { transform: translateY(-2px); }
+    .query-box {
+      background: #111;
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 20px; padding: 28px;
+    }
+    .result-box {
+      background: #0d1117;
+      border: 1px solid rgba(34,197,94,0.2);
+      border-radius: 14px; padding: 20px;
+      font-family: 'Courier New', monospace;
+      font-size: 0.82rem; line-height: 1.7;
+      color: #d1fae5; white-space: pre-wrap;
+      max-height: 380px; overflow-y: auto;
+    }
+    .config-card {
+      background: #161616;
+      border: 1px solid rgba(255,255,255,0.07);
+      border-radius: 14px; padding: 18px;
+      cursor: pointer; transition: all 0.2s;
+    }
+    .config-card:hover { border-color: rgba(139,92,246,0.4); }
+    .badge {
+      display: inline-block; padding: 2px 10px;
+      border-radius: 20px; font-size: 0.68rem;
+      font-weight: 600; letter-spacing: 0.4px; text-transform: uppercase;
+    }
+    .bg  { background: rgba(34,197,94,0.15);  color: #4ade80; }
+    .bb  { background: rgba(59,130,246,0.15); color: #60a5fa; }
+    .bp  { background: rgba(139,92,246,0.15); color: #a78bfa; }
+    .by  { background: rgba(234,179,8,0.15);  color: #facc15; }
+    .br  { background: rgba(239,68,68,0.15);  color: #f87171; }
+    .progress-bar { height: 4px; background: #1e1e1e; border-radius: 2px; overflow: hidden; }
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg,#3b82f6,#8b5cf6);
+      border-radius: 2px; transition: width 0.3s ease;
+    }
+    .modal-overlay {
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,0.8);
+      backdrop-filter: blur(4px); z-index: 1000;
+      display: flex; align-items: center;
+      justify-content: center; padding: 20px;
+    }
+    .modal-box {
+      background: #111;
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 22px; padding: 30px;
+      max-width: 580px; width: 100%;
+      max-height: 80vh; overflow-y: auto;
+      animation: fadeIn 0.3s ease;
+    }
+    input, textarea, select { outline: none; transition: border-color 0.2s; }
+    input:focus, textarea:focus, select:focus {
+      border-color: rgba(59,130,246,0.5) !important;
+    }
+    #toast {
+      position: fixed; bottom: 24px; right: 24px;
+      background: #1a1a1a;
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 14px; padding: 13px 20px;
+      font-size: 0.875rem; z-index: 9999;
+      display: none; animation: fadeIn 0.3s ease;
+    }
+  </style>
+</head>
+<body class="text-white">
+
+<!-- TOAST -->
+<div id="toast"></div>
+
+<!-- ============================
+     LOGIN SCREEN
+============================ -->
+<div id="login-screen" class="min-h-screen flex items-center justify-center px-4">
+  <div class="w-full max-w-md fade-in">
+    <div class="text-center mb-8">
+      <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl
+                  bg-blue-600 mb-4 text-xl font-black">OP</div>
+      <h1 class="text-3xl font-black tracking-tight">OPT OPERATION CONSOLE</h1>
+      <p class="text-green-400 text-sm mt-2">
+        <span class="status-dot"></span>
+        &nbsp;Local &bull; Offline &bull; Private
+      </p>
+    </div>
+    <div class="p-8 rounded-3xl border border-white/10" style="background:#111">
+      <div class="space-y-4">
+        <div>
+          <label class="text-sm text-zinc-400">Profile Name</label>
+          <input id="profile-name" type="text"
+                 class="w-full bg-zinc-900 border border-white/10 rounded-2xl
+                        px-4 py-3 mt-2 text-white"
+                 placeholder="Your name or callsign"
+                 onkeydown="if(event.key==='Enter') createProfile()">
+        </div>
+        <button onclick="createProfile()"
+                class="w-full py-4 bg-white text-black rounded-2xl font-bold
+                       hover:bg-zinc-200 transition-all text-sm uppercase tracking-wide">
+          Create / Load Profile
+        </button>
+        <p class="text-xs text-center text-zinc-600">
+          All data stored locally &bull; Never leaves this device
+        </p>
+      </div>
+      <div id="existing-profiles" class="mt-6 hidden">
+        <p class="text-xs text-zinc-500 mb-3 uppercase tracking-widest">Saved Profiles</p>
+        <div id="profile-list" class="space-y-2"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================
+     MAIN DASHBOARD
+============================ -->
+<div id="main-dashboard" style="display:none" class="min-h-screen">
+  <div class="flex min-h-screen">
+
+    <!-- SIDEBAR -->
+    <div class="w-52 border-r border-white/5 flex-col py-6 px-3 hidden md:flex"
+         style="background:#0d0d0d; min-height:100vh;">
+      <div class="px-3 mb-8">
+        <div class="font-black text-xs tracking-widest uppercase text-zinc-400">OPT Console</div>
+        <div id="sidebar-name" class="text-xs text-green-400 mt-1"></div>
+      </div>
+      <nav class="space-y-1 flex-1">
+        <button class="sidebar-item active" id="nav-dashboard" onclick="showPanel('dashboard')">
+          <span>⚡</span> Dashboard
+        </button>
+        <button class="sidebar-item" id="nav-scanner" onclick="showPanel('scanner')">
+          <span>📁</span> Folder Scanner
+        </button>
+        <button class="sidebar-item" id="nav-query" onclick="showPanel('query')">
+          <span>🔍</span> High Query
+        </button>
+        <button class="sidebar-item" id="nav-configs" onclick="showPanel('configs')">
+          <span>💾</span> Saved Configs
+        </button>
+        <button class="sidebar-item" id="nav-notes" onclick="showPanel('notes')">
+          <span>📝</span> Notes
+        </button>
+        <button class="sidebar-item" id="nav-settings" onclick="showPanel('settings')">
+          <span>⚙️</span> Settings
+        </button>
+      </nav>
+      <div class="px-3 pt-4 border-t border-white/5">
+        <button onclick="logout()"
+                class="text-xs text-zinc-600 hover:text-zinc-400 transition-colors py-2 w-full text-left">
+          ← Logout
+        </button>
+      </div>
+    </div>
+
+    <!-- MAIN CONTENT -->
+    <div class="flex-1 flex flex-col" style="min-width:0;">
+
+      <!-- TOP BAR -->
+      <div class="border-b border-white/5 px-6 py-4 flex items-center justify-between"
+           style="background:#0d0d0d;">
+        <div class="flex items-center gap-3">
+          <span class="font-bold text-sm">OPT OPERATION CONSOLE</span>
+          <span id="welcome-name" class="text-green-400 text-xs"></span>
+        </div>
+        <div class="flex items-center gap-3">
+          <span class="status-dot"></span>
+          <span class="text-green-400 text-xs hidden sm:inline">Offline</span>
+          <span id="clock" class="text-zinc-600 text-xs hidden sm:inline"></span>
+          <button onclick="logout()"
+                  class="px-3 py-1.5 text-xs bg-zinc-800 hover:bg-zinc-700 rounded-xl transition-colors">
+            Logout
+          </button>
+        </div>
+      </div>
+
+      <!-- SCROLLABLE AREA -->
+      <div class="flex-1 overflow-y-auto p-6 md:p-8">
+
+        <!-- ======= PANEL: DASHBOARD ======= -->
+        <div id="panel-dashboard" class="panel active">
+          <div class="mb-8 p-6 rounded-3xl border border-white/5"
+               style="background:linear-gradient(135deg,#0f1923,#111827);">
+            <div class="flex items-center justify-between mb-2">
+              <h2 class="text-xl font-black" id="dash-greeting">Welcome back</h2>
+              <span class="badge bb">ACTIVE</span>
+            </div>
+            <p class="text-zinc-500 text-sm">Your local operation console is running.</p>
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mt-6">
+              <div class="bg-black/30 rounded-2xl p-4">
+                <div class="text-2xl font-black text-blue-400" id="stat-notes">0</div>
+                <div class="text-xs text-zinc-500 mt-1">Notes</div>
+              </div>
+              <div class="bg-black/30 rounded-2xl p-4">
+                <div class="text-2xl font-black text-purple-400" id="stat-configs">0</div>
+                <div class="text-xs text-zinc-500 mt-1">Configs</div>
+              </div>
+              <div class="bg-black/30 rounded-2xl p-4">
+                <div class="text-2xl font-black text-green-400" id="stat-queries">0</div>
+                <div class="text-xs text-zinc-500 mt-1">Queries Run</div>
+              </div>
+              <div class="bg-black/30 rounded-2xl p-4">
+                <div class="text-2xl font-black text-yellow-400" id="stat-sessions">1</div>
+                <div class="text-xs text-zinc-500 mt-1">Sessions</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- QUICK ACTIONS -->
+          <h3 class="text-sm font-bold text-zinc-400 uppercase tracking-widest mb-4">Quick Actions</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-8">
+            <button class="card-btn" style="background:#0f1f0f; border:1px solid rgba(34,197,94,0.15);"
+                    onclick="showPanel('scanner')">
+              <div class="text-2xl mb-2">📁</div>
+              <div class="font-bold text-sm text-green-400">Folder Scanner</div>
+              <div class="text-xs text-zinc-500 mt-1">Scan & organize file structures</div>
+            </button>
+            <button class="card-btn" style="background:#0f1525; border:1px solid rgba(59,130,246,0.15);"
+                    onclick="showPanel('query')">
+              <div class="text-2xl mb-2">🔍</div>
+              <div class="font-bold text-sm text-blue-400">High Query</div>
+              <div class="text-xs text-zinc-500 mt-1">Run structured AI queries</div>
+            </button>
+            <button class="card-btn" style="background:#150f25; border:1px solid rgba(139,92,246,0.15);"
+                    onclick="showPanel('configs')">
+              <div class="text-2xl mb-2">💾</div>
+              <div class="font-bold text-sm text-purple-400">Saved Configs</div>
+              <div class="text-xs text-zinc-500 mt-1">Manage your configurations</div>
+            </button>
+            <button class="card-btn" style="background:#1a1500; border:1px solid rgba(234,179,8,0.15);"
+                    onclick="showPanel('notes')">
+              <div class="text-2xl mb-2">📝</div>
+              <div class="font-bold text-sm text-yellow-400">Notes</div>
+              <div class="text-xs text-zinc-500 mt-1">Capture ideas & tasks</div>
+            </button>
+            <button class="card-btn" style="background:#1a0f0f; border:1px solid rgba(239,68,68,0.15);"
+                    onclick="openNewConfigModal()">
+              <div class="text-2xl mb-2">⚡</div>
+              <div class="font-bold text-sm text-red-400">New Config</div>
+              <div class="text-xs text-zinc-500 mt-1">Create a new configuration</div>
+            </button>
+            <button class="card-btn" style="background:#0f1a1a; border:1px solid rgba(20,184,166,0.15);"
+                    onclick="showPanel('settings')">
+              <div class="text-2xl mb-2">⚙️</div>
+              <div class="font-bold text-sm text-teal-400">Settings</div>
+              <div class="text-xs text-zinc-500 mt-1">Customize your console</div>
+            </button>
+          </div>
+
+          <!-- RECENT NOTES PREVIEW -->
+          <h3 class="text-sm font-bold text-zinc-400 uppercase tracking-widest mb-4">Recent Notes</h3>
+          <div id="recent-notes-list" class="space-y-2">
+            <div class="text-zinc-600 text-sm">No notes yet. Create your first note!</div>
+          </div>
+        </div>
+
+        <!-- ======= PANEL: FOLDER SCANNER ======= -->
+        <div id="panel-scanner" class="panel">
+          <div class="mb-6">
+            <h2 class="text-xl font-black mb-1">📁 Folder Scanner</h2>
+            <p class="text-zinc-500 text-sm">Visualize and organize your folder structures</p>
+          </div>
+          <div class="query-box mb-6">
+            <label class="text-sm text-zinc-400 block mb-2">Paste Folder Structure or File Tree</label>
+            <textarea id="scanner-input" rows="8"
+                      class="w-full bg-zinc-900 border border-white/10 rounded-xl
+                             px-4 py-3 text-sm text-white resize-none"
+                      placeholder="Paste your folder tree here...
+Example:
+/project
+  /src
+    /components
+    /utils
+  /public
+  /docs
+  README.md"></textarea>
+            <div class="flex gap-3 mt-4">
+              <button onclick="scanFolders()"
+                      class="px-5 py-2.5 bg-blue-600 hover:bg-blue-500 rounded-xl
+                             text-sm font-bold transition-colors">
+                🔍 Scan Structure
+              </button>
+              <button onclick="clearScanner()"
+                      class="px-5 py-2.5 bg-zinc-800 hover:bg-zinc-700 rounded-xl
+                             text-sm font-bold transition-colors">
+                Clear
+              </button>
+              <button onclick="saveScanConfig()"
+                      class="px-5 py-2.5 bg-purple-700 hover:bg-purple-600 rounded-xl
+                             text-sm font-bold transition-colors">
+                💾 Save Config
+              </button>
+            </div>
+          </div>
+          <div id="scanner-results" class="hidden">
+            <h3 class="text-sm font-bold text-zinc-400 uppercase tracking-widest mb-4">Scan Results</h3>
+            <div id="scanner-output" class="space-y-3"></div>
+          </div>
+        </div>
+
+        <!-- ======= PANEL: HIGH QUERY ======= -->
+        <div id="panel-query" class="panel">
+          <div class="mb-6">
+            <h2 class="text-xl font-black mb-1">🔍 High Query</h2>
+            <p class="text-zinc-500 text-sm">Run structured queries and capture results</p>
+          </div>
+          <div class="query-box mb-6">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+              <div>
+                <label class="text-sm text-zinc-400 block mb-2">Query Type</label>
+                <select id="query-type"
+                        class="w-full bg-zinc-900 border border-white/10 rounded-xl
+                               px-4 py-3 text-sm text-white">
+                  <option value="analysis">📊 Analysis</option>
+                  <option value="research">🔬 Research</option>
+                  <option value="code">💻 Code Review</option>
+                  <option value="strategy">🎯 Strategy</option>
+                  <option value="summary">📋 Summary</option>
+                  <option value="custom">✏️ Custom</option>
+                </select>
+              </div>
+              <div>
+                <label class="text-sm text-zinc-400 block mb-2">Priority</label>
+                <select id="query-priority"
+                        class="w-full bg-zinc-900 border border-white/10 rounded-xl
+                               px-4 py-3 text-sm text-white">
+                  <option value="high">🔴 High</option>
+                  <option value="medium">🟡 Medium</option>
+                  <option value="low">🟢 Low</option>
+                </select>
+              </div>
+            </div>
+            <label class="text-sm text-zinc-400 block mb-2">Query Input</label>
+            <textarea id="query-input" rows="5"
+                      class="w-full bg-zinc-900 border border-white/10 rounded-xl
+                             px-4 py-3 text-sm text-white resize-none mb-4"
+                      placeholder="Enter your query here..."></textarea>
+            <div class="flex gap-3">
+              <button onclick="runQuery()"
+                      class="px-5 py-2.5 bg-blue-600 hover:bg-blue-500 rounded-xl
+                             text-sm font-bold transition-colors">
+                ⚡ Run Query
+              </button>
+              <button onclick="saveQuery()"
+                      class="px-5 py-2.5 bg-purple-700 hover:bg-purple-600 rounded-xl
+                             text-sm font-bold transition-colors">
+                💾 Save Query
+              </button>
+              <button onclick="clearQuery()"
+                      class="px-5 py-2.5 bg-zinc-800 hover:bg-zinc-700 rounded-xl
+                             text-sm font-bold transition-colors">
+                Clear
+              </button>
+            </div>
+          </div>
+
+          <!-- Query History -->
+          <h3 class="text-sm font-bold text-zinc-400 uppercase tracking-widest mb-4">Query Log</h3>
+          <div id="query-log" class="space-y-3">
+            <div class="text-zinc-600 text-sm">No queries run yet.</div>
+          </div>
+        </div>
+
+        <!-- ======= PANEL: SAVED CONFIGS ======= -->
+        <div id="panel-configs" class="panel">
+          <div class="flex items-center justify-between mb-6">
+            <div>
+              <h2 class="text-xl font-black mb-1">💾 Saved Configs</h2>
+              <p class="text-zinc-500 text-sm">Manage your saved configurations</p>
+            </div>
+            <button onclick="openNewConfigModal()"
+                    class="px-4 py-2 bg-blue-600 hover:bg-blue-500 rounded-xl
+                           text-sm font-bold transition-colors">
+              + New Config
+            </button>
+          </div>
+          <div id="configs-list" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="text-zinc-600 text-sm col-span-2">No configs saved yet.</div>
+          </div>
+        </div>
+
+        <!-- ======= PANEL: NOTES ======= -->
+        <div id="panel-notes" class="panel">
+          <div class="flex items-center justify-between mb-6">
+            <div>
+              <h2 class="text-xl font-black mb-1">📝 Notes</h2>
+              <p class="text-zinc-500 text-sm">Capture ideas, tasks, and information</p>
+            </div>
+            <button onclick="openNewNoteModal()"
+                    class="px-4 py-2 bg-yellow-600 hover:bg-yellow-500 rounded-xl
+                           text-sm font-bold transition-colors">
+              + New Note
+            </button>
+          </div>
+
+          <!-- Search -->
+          <input id="notes-search" type="text"
+                 class="w-full bg-zinc-900 border border-white/10 rounded-xl
+                        px-4 py-3 text-sm text-white mb-4"
+                 placeholder="🔍 Search notes..."
+                 oninput="filterNotes()">
+
+          <div id="notes-list" class="space-y-3">
+            <div class="text-zinc-600 text-sm">No notes yet. Create your first note!</div>
+          </div>
+        </div>
+
+        <!-- ======= PANEL: SETTINGS ======= -->
+        <div id="panel-settings" class="panel">
+          <div class="mb-6">
+            <h2 class="text-xl font-black mb-1">⚙️ Settings</h2>
+            <p class="text-zinc-500 text-sm">Customize your OPT Console experience</p>
+          </div>
+
+          <div class="space-y-4">
+            <!-- Profile Settings -->
+            <div class="folder-card">
+              <h3 class="font-bold text-sm mb-4 text-zinc-300">👤 Profile</h3>
+              <div class="space-y-3">
+                <div>
+                  <label class="text-xs text-zinc-500 block mb-1">Display Name</label>
+                  <input id="settings-name" type="text"
+                         class="w-full bg-zinc-900 border border-white/10 rounded-xl
+                                px-4 py-2.5 text-sm text-white"
+                         placeholder="Your name">
+                </div>
+                <button onclick="saveSettings()"
+                        class="px-4 py-2 bg-blue-600 hover:bg-blue-500 rounded-xl
+                               text-sm font-bold transition-colors">
+                  Save Profile
+                </button>
+              </div>
+            </div>
+
+            <!-- Data Management -->
+            <div class="folder-card">
+              <h3 class="font-bold text-sm mb-4 text-zinc-300">💾 Data Management</h3>
+              <div class="flex flex-wrap gap-3">
+                <button onclick="exportData()"
+                        class="px-4 py-2 bg-green-700 hover:bg-green-600 rounded-xl
+                               text-sm font-bold transition-colors">
+                  📤 Export All Data
+                </button>
+                <button onclick="importData()"
+                        class="px-4 py-2 bg-blue-700 hover:bg-blue-600 rounded-xl
+                               text-sm font-bold transition-colors">
+                  📥 Import Data
+                </button>
+                <button onclick="clearAllData()"
+                        class="px-4 py-2 bg-red-800 hover:bg-red-700 rounded-xl
+                               text-sm font-bold transition-colors">
+                  🗑️ Clear All Data
+                </button>
+              </div>
+            </div>
+
+            <!-- Stats -->
+            <div class="folder-card">
+              <h3 class="font-bold text-sm mb-4 text-zinc-300">📊 Storage Info</h3>
+              <div id="storage-info" class="text-sm text-zinc-400 space-y-2"></div>
+            </div>
+
+            <!-- About -->
+            <div class="folder-card">
+              <h3 class="font-bold text-sm mb-3 text-zinc-300">ℹ️ About</h3>
+              <div class="text-xs text-zinc-500 space-y-1">
+                <div>OPT Operation Console v1.0</div>
+                <div>100% Local • No server • No tracking</div>
+                <div class="text-green-400">● All data stored in localStorage</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div><!-- end scrollable -->
+    </div><!-- end main content -->
+  </div>
+</div>
+
+<!-- ============================
+     MODAL: NEW NOTE
+============================ -->
+<div id="modal-note" class="modal-overlay hidden" onclick="closeModalOutside(event,'modal-note')">
+  <div class="modal-box">
+    <div class="flex items-center justify-between mb-6">
+      <h3 class="font-black text-lg">📝 New Note</h3>
+      <button onclick="closeModal('modal-note')" class="text-zinc-500 hover:text-white text-xl">✕</button>
+    </div>
+    <div class="space-y-4">
+      <div>
+        <label class="text-sm text-zinc-400 block mb-1">Title</label>
+        <input id="note-title" type="text"
+               class="w-full bg-zinc-900 border border-white/10 rounded-xl
+                      px-4 py-3 text-sm text-white"
+               placeholder="Note title...">
+      </div>
+      <div>
+        <label class="text-sm text-zinc-400 block mb-1">Category</label>
+        <select id="note-category"
+                class="w-full bg-zinc-900 border border-white/10 rounded-xl
+                       px-4 py-3 text-sm text-white">
+          <option value="general">📌 General</option>
+          <option value="idea">💡 Idea</option>
+          <option value="task">✅ Task</option>
+          <option value="research">🔬 Research</option>
+          <option value="code">💻 Code</option>
+          <option value="business">💼 Business</option>
+        </select>
+      </div>
+      <div>
+        <label class="text-sm text-zinc-400 block mb-1">Content</label>
+        <textarea id="note-content" rows="6"
+                  class="w-full bg-zinc-900 border border-white/10 rounded-xl
+                         px-4 py-3 text-sm text-white resize-none"
+                  placeholder="Write your note here..."></textarea>
+      </div>
+      <div class="flex gap-3">
+        <button onclick="saveNote()"
+                class="flex-1 py-3 bg-yellow-600 hover:bg-yellow-500 rounded-xl
+                       text-sm font-bold transition-colors">
+          💾 Save Note
+        </button>
+        <button onclick="closeModal('modal-note')"
+                class="px-5 py-3 bg-zinc-800 hover:bg-zinc-700 rounded-xl
+                       text-sm font-bold transition-colors">
+          Cancel
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================
+     MODAL: NEW CONFIG
+============================ -->
+<div id="modal-config" class="modal-overlay hidden" onclick="closeModalOutside(event,'modal-config')">
+  <div class="modal-box">
+    <div class="flex items-center justify-between mb-6">
+      <h3 class="font-black text-lg">⚡ New Configuration</h3>
+      <button onclick="closeModal('modal-config')" class="text-zinc-500 hover:text-white text-xl">✕</button>
+    </div>
+    <div class="space-y-4">
+      <div>
+        <label class="text-sm text-zinc-400 block mb-1">Config Name</label>
+        <input id="config-name" type="text"
+               class="w-full bg-zinc-900 border border-white/10 rounded-xl
+                      px-4 py-3 text-sm text-white"
+               placeholder="e.g. Project Alpha Setup">
+      </div>
+      <div>
+        <label class="text-sm text-zinc-400 block mb-1">Type</label>
+        <select id="config-type"
+                class="w-full bg-zinc-900 border border-white/10 rounded-xl
+                       px-4 py-3 text-sm text-white">
+          <option value="api">🔌 API Config</option>
+          <option value="workflow">🔄 Workflow</option>
+          <option value="project">📂 Project</option>
+          <option value="system">⚙️ System</option>
+          <option value="custom">✏️ Custom</option>
+        </select>
+      </div>
+      <div>
+        <label class="text-sm text-zinc-400 block mb-1">Configuration Data (JSON or text)</label>
+        <textarea id="config-data" rows="7"
+                  class="w-full bg-zinc-900 border border-white/10 rounded-xl
+                         px-4 py-3 text-sm text-white resize-none font-mono"
+                  placeholder='{"key": "value", "setting": true}'></textarea>
+      </div>
+      <div>
+        <label class="text-sm text-zinc-400 block mb-1">Description</label>
+        <input id="config-desc" type="text"
+               class="w-full bg-zinc-900 border border-white/10 rounded-xl
+                      px-4 py-3 text-sm text-white"
+               placeholder="Brief description...">
+      </div>
+      <div class="flex gap-3">
+        <button onclick="saveConfig()"
+                class="flex-1 py-3 bg-purple-600 hover:bg-purple-500 rounded-xl
+                       text-sm font-bold transition-colors">
+          💾 Save Config
+        </button>
+        <button onclick="closeModal('modal-config')"
+                class="px-5 py-3 bg-zinc-800 hover:bg-zinc-700 rounded-xl
+                       text-sm font-bold transition-colors">
+          Cancel
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================
+     MODAL: VIEW ITEM
+============================ -->
+<div id="modal-view" class="modal-overlay hidden" onclick="closeModalOutside(event,'modal-view')">
+  <div class="modal-box">
+    <div class="flex items-center justify-between mb-6">
+      <h3 id="modal-view-title" class="font-black text-lg"></h3>
+      <button onclick="closeModal('modal-view')" class="text-zinc-500 hover:text-white text-xl">✕</button>
+    </div>
+    <div id="modal-view-content" class="text-sm text-zinc-300"></div>
+    <div class="flex gap-3 mt-6">
+      <button id="modal-view-delete" onclick=""
+              class="px-5 py-2.5 bg-red-800 hover:bg-red-700 rounded-xl
+                     text-sm font-bold transition-colors">
+        🗑️ Delete
+      </button>
+      <button onclick="closeModal('modal-view')"
+              class="flex-1 py-2.5 bg-zinc-800 hover:bg-zinc-700 rounded-xl
+                     text-sm font-bold transition-colors">
+        Close
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Hidden file input for import -->
+<input type="file" id="import-file" accept=".json" style="display:none" onchange="handleImport(event)">
+
+<script>
+// ============================================================
+//  STATE
+// ============================================================
+let currentProfile = null;
+
+// ============================================================
+//  CLOCK
+// ============================================================
+function updateClock() {
+  const el = document.getElementById('clock');
+  if (el) el.textContent = new Date().toLocaleTimeString();
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+// ============================================================
+//  TOAST
+// ============================================================
+function showToast(msg, color = '#22c55e') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.style.color = color;
+  t.style.display = 'block';
+  setTimeout(() => { t.style.display = 'none'; }, 3000);
+}
+
+// ============================================================
+//  STORAGE HELPERS
+// ============================================================
+function getStore(key) {
+  try { return JSON.parse(localStorage.getItem(key)) || []; }
+  catch { return []; }
+}
+function setStore(key, val) {
+  localStorage.setItem(key, JSON.stringify(val));
+}
+function profileKey(sub) { return `opt_${currentProfile}_${sub}`; }
+
+// ============================================================
+//  LOGIN / PROFILE
+// ============================================================
+function createProfile() {
+  const name = document.getElementById('profile-name').value.trim();
+  if (!name) { showToast('Enter a profile name', '#f87171'); return; }
+  currentProfile = name.toLowerCase().replace(/\s+/g, '_');
+
+  // increment sessions
+  const sessions = parseInt(localStorage.getItem(profileKey('sessions')) || '0') + 1;
+  localStorage.setItem(profileKey('sessions'), sessions);
+  localStorage.setItem('opt_last_profile', currentProfile);
+
+  // save profile list
+  let profiles = getStore('opt_profiles');
+  if (!profiles.includes(currentProfile)) {
+    profiles.push(currentProfile);
+    setStore('opt_profiles', profiles);
+  }
+
+  loadDashboard(name, sessions);
+}
+
+function loadDashboard(name, sessions) {
+  document.getElementById('login-screen').style.display = 'none';
+  document.getElementById('main-dashboard').style.display = 'flex';
+  document.getElementById('sidebar-name').textContent = name;
+  document.getElementById('welcome-name').textContent = `● ${name}`;
+  document.getElementById('dash-greeting').textContent = `Welcome back, ${name} 👋`;
+  document.getElementById('settings-name').value = name;
+  document.getElementById('stat-sessions').textContent = sessions;
+  refreshStats();
+  renderNotes();
+  renderConfigs();
+  updateStorageInfo();
+}
+
+function logout() {
+  currentProfile = null;
+  document.getElementById('main-dashboard').style.display = 'none';
+  document.getElementById('login-screen').style.display = 'flex';
+  document.getElementById('profile-name').value = '';
+  showSavedProfiles();
+  showPanel('dashboard');
+}
+
+function showSavedProfiles() {
+  const profiles = getStore('opt_profiles');
+  const container = document.getElementById('existing-profiles');
+  const list = document.getElementById('profile-list');
+  if (profiles.length === 0) { container.classList.add('hidden'); return; }
+  container.classList.remove('hidden');
+  list.innerHTML = profiles.map(p =>
+    `<button onclick="quickLoad('${p}')"
+             class="w-full text-left px-4 py-2.5 bg-zinc-900 hover:bg-zinc-800
+                    rounded-xl text-sm text-zinc-300 transition-colors border border-white/5">
+       👤 ${p.replace(/_/g,' ')}
+     </button>`
+  ).join('');
+}
+
+function quickLoad(profile) {
+  currentProfile = profile;
+  const sessions = parseInt(localStorage.getItem(profileKey('sessions')) || '0') + 1;
+  localStorage.setItem(profileKey('sessions'), sessions);
+  const displayName = profile.replace(/_/g,' ');
+  loadDashboard(displayName, sessions);
+}
+
+// Auto-load last profile hint
+window.addEventListener('DOMContentLoaded', () => {
+  showSavedProfiles();
+  const last = localStorage.getItem('opt_last_profile');
+  if (last) document.getElementById('profile-name').value = last.replace(/_/g,' ');
+});
+
+// ============================================================
+//  PANEL NAVIGATION
+// ============================================================
+function showPanel(name) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.sidebar-item').forEach(b => b.classList.remove('active'));
+  document.getElementById(`panel-${name}`).classList.add('active');
+  const navBtn = document.getElementById(`nav-${name}`);
+  if (navBtn) navBtn.classList.add('active');
+  if (name === 'notes') renderNotes();
+  if (name === 'configs') renderConfigs();
+  if (name === 'settings') updateStorageInfo();
+  if (name === 'dashboard') { refreshStats(); renderRecentNotes(); }
+}
+
+// ============================================================
+//  STATS
+// ============================================================
+function refreshStats() {
+  const notes = getStore(profileKey('notes'));
+  const configs = getStore(profileKey('configs'));
+  const queries = parseInt(localStorage.getItem(profileKey('query_count')) || '0');
+  const sessions = parseInt(localStorage.getItem(profileKey('sessions')) || '1');
+  document.getElementById('stat-notes').textContent = notes.length;
+  document.getElementById('stat-configs').textContent = configs.length;
+  document.getElementById('stat-queries').textContent = queries;
+  document.getElementById('stat-sessions').textContent = sessions;
+}
+
+// ============================================================
+//  NOTES
+// ============================================================
+function openNewNoteModal() {
+  document.getElementById('note-title').value = '';
+  document.getElementById('note-content').value = '';
+  document.getElementById('note-category').value = 'general';
+  document.getElementById('modal-note').classList.remove('hidden');
+}
+
+function saveNote() {
+  const title = document.getElementById('note-title').value.trim();
+  const content = document.getElementById('note-content').value.trim();
+  const category = document.getElementById('note-category').value;
+  if (!title || !content) { showToast('Title and content required', '#f87171'); return; }
+  const notes = getStore(profileKey('notes'));
+  notes.unshift({
+    id: Date.now(),
+    title, content, category,
+    created: new Date().toLocaleString()
+  });
+  setStore(profileKey('notes'), notes);
+  closeModal('modal-note');
+  renderNotes();
+  renderRecentNotes();
+  refreshStats();
+  showToast('✅ Note saved!');
+}
+
+function renderNotes(filter = '') {
+  let notes = getStore(profileKey('notes'));
+  if (filter) notes = notes.filter(n =>
+    n.title.toLowerCase().includes(filter) ||
+    n.content.toLowerCase().includes(filter)
+  );
+  const container = document.getElementById('notes-list');
+  if (!notes.length) {
+    container.innerHTML = '<div class="text-zinc-600 text-sm">No notes found.</div>';
+    return;
+  }
+  const catColors = {
+    general:'bb', idea:'by', task:'bg', research:'bp', code:'br', business:'bg'
+  };
+  const catEmoji = {
+    general:'📌', idea:'💡', task:'✅', research:'🔬', code:'💻', business:'💼'
+  };
+  container.innerHTML = notes.map(n => `
+    <div class="folder-card cursor-pointer" onclick="viewNote(${n.id})">
+      <div class="flex items-start justify-between">
+        <div class="flex-1 min-w-0">
+          <div class="flex items-center gap-2 mb-1">
+            <span class="badge ${catColors[n.category]||'bb'}">${catEmoji[n.category]||'📌'} ${n.category}</span>
+          </div>
+          <div class="font-bold text-sm truncate">${n.title}</div>
+          <div class="text-xs text-zinc-500 mt-1 line-clamp-2">${n.content.substring(0,120)}${n.content.length>120?'...':''}</div>
+        </div>
+        <div class="text-xs text-zinc-600 ml-3 whitespace-nowrap">${n.created}</div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function renderRecentNotes() {
+  const notes = getStore(profileKey('notes')).slice(0, 3);
+  const container = document.getElementById('recent-notes-list');
+  if (!notes.length) {
+    container.innerHTML = '<div class="text-zinc-600 text-sm">No notes yet.</div>';
+    return;
+  }
+  container.innerHTML = notes.map(n => `
+    <div class="folder-card cursor-pointer" onclick="showPanel('notes')">
+      <div class="font-bold text-sm">${n.title}</div>
+      <div class="text-xs text-zinc-500 mt-1">${n.content.substring(0,80)}...</div>
+    </div>
+  `).join('');
+}
+
+function filterNotes() {
+  const q = document.getElementById('notes-search').value.toLowerCase();
+  renderNotes(q);
+}
+
+function viewNote(id) {
+  const notes = getStore(profileKey('notes'));
+  const note = notes.find(n => n.id === id);
+  if (!note) return;
+  document.getElementById('modal-view-title').textContent = `📝 ${note.title}`;
+  document.getElementById('modal-view-content').innerHTML = `
+    <div class="space-y-3">
+      <div class="text-xs text-zinc-500">${note.created} • ${note.category}</div>
+      <div class="result-box">${note.content}</div>
+    </div>
+  `;
+  document.getElementById('modal-view-delete').onclick = () => deleteNote(id);
+  document.getElementById('modal-view').classList.remove('hidden');
+}
+
+function deleteNote(id) {
+  let notes = getStore(profileKey('notes'));
+  notes = notes.filter(n => n.id !== id);
+  setStore(profileKey('notes'), notes);
+  closeModal('modal-view');
+  renderNotes();
+  renderRecentNotes();
+  refreshStats();
+  showToast('🗑️ Note deleted');
+}
+
+// ============================================================
+//  CONFIGS
+// ============================================================
+function openNewConfigModal() {
+  document.getElementById('config-name').value = '';
+  document.getElementById('config-data').value = '';
+  document.getElementById('config-desc').value = '';
+  document.getElementById('config-type').value = 'api';
+  document.getElementById('modal-config').classList.remove('hidden');
+}
+
+function saveConfig() {
+  const name = document.getElementById('config-name').value.trim();
+  const data = document.getElementById('config-data').value.trim();
+  const desc = document.getElementById('config-desc').value.trim();
+  const type = document.getElementById('config-type').value;
+  if (!name || !data) { showToast('Name and data required', '#f87171'); return; }
+  const configs = getStore(profileKey('configs'));
+  configs.unshift({
+    id: Date.now(),
+    name, data, desc, type,
+    created: new Date().toLocaleString()
+  });
+  setStore(profileKey('configs'), configs);
+  closeModal('modal-config');
+  renderConfigs();
+  refreshStats();
+  showToast('✅ Config saved!');
+}
+
+function renderConfigs() {
+  const configs = getStore(profileKey('configs'));
+  const container = document.getElementById('configs-list');
+  if (!configs.length) {
+    container.innerHTML = '<div class="text-zinc-600 text-sm col-span-2">No configs saved yet.</div>';
+    return;
+  }
+  const typeEmoji = { api:'🔌', workflow:'🔄', project:'📂', system:'⚙️', custom:'✏️' };
+  container.innerHTML = configs.map(c => `
+    <div class="config-card" onclick="viewConfig(${c.id})">
+      <div class="flex items-start justify-between mb-2">
+        <span class="text-lg">${typeEmoji[c.type]||'📄'}</span>
+        <span class="badge bp">${c.type}</span>
+      </div>
+      <div class="font-bold text-sm mb-1">${c.name}</div>
+      <div class="text-xs text-zinc-500 mb-3">${c.desc || 'No description'}</div>
+      <div class="text-xs text-zinc-600">${c.created}</div>
+    </div>
+  `).join('');
+}
+
+function viewConfig(id) {
+  const configs = getStore(profileKey('configs'));
+  const cfg = configs.find(c => c.id === id);
+  if (!cfg) return;
+  document.getElementById('modal-view-title').textContent = `⚡ ${cfg.name}`;
+  document.getElementById('modal-view-content').innerHTML = `
+    <div class="space-y-3">
+      <div class="text-xs text-zinc-500">${cfg.created} • ${cfg.type}</div>
+      ${cfg.desc ? `<div class="text-sm text-zinc-400">${cfg.desc}</div>` : ''}
+      <div class="result-box">${cfg.data}</div>
+    </div>
+  `;
+  document.getElementById('modal-view-delete').onclick = () => deleteConfig(id);
+  document.getElementById('modal-view').classList.remove('hidden');
+}
+
+function deleteConfig(id) {
+  let configs = getStore(profileKey('configs'));
+  configs = configs.filter(c => c.id !== id);
+  setStore(profileKey('configs'), configs);
+  closeModal('modal-view');
+  renderConfigs();
+  refreshStats();
+  showToast('🗑️ Config deleted');
+}
+
+// ============================================================
+//  FOLDER SCANNER
+// ============================================================
+function scanFolders() {
+  const input = document.getElementById('scanner-input').value.trim();
+  if (!input) { showToast('Paste a folder structure first', '#f87171'); return; }
+  const lines = input.split('\n').filter(l => l.trim());
+  const output = document.getElementById('scanner-output');
+  const results = document.getElementById('scanner-results');
+  results.classList.remove('hidden');
+
+  let folders = 0, files = 0;
+  const items = lines.map(line => {
+    const depth = (line.match(/^\s+/) || [''])[0].length;
+    const name = line.trim().replace(/^[\/\-\|\\]+/, '');
+    const isFile = name.includes('.');
+    if (isFile) files++; else folders++;
+    return { name, depth, isFile };
+  });
+
+  output.innerHTML = `
+    <div class="folder-card mb-4">
+      <div class="flex gap-6">
+        <div><span class="text-2xl font-black text-blue-400">${folders}</span>
+             <div class="text-xs text-zinc-500">Folders</div></div>
+        <div><span class="text-2xl font-black text-green-400">${files}</span>
+             <div class="text-xs text-zinc-500">Files</div></div>
+        <div><span class="text-2xl font-black text-purple-400">${lines.length}</span>
+             <div class="text-xs text-zinc-500">Total Items</div></div>
+      </div>
+    </div>
+    <div class="result-box">${items.map(i =>
+      `${'  '.repeat(Math.floor(i.depth/2))}${i.isFile ? '📄' : '📁'} ${i.name}`
+    ).join('\n')}</div>
+  `;
+
+  // increment query count
+  const qc = parseInt(localStorage.getItem(profileKey('query_count')) || '0') + 1;
+  localStorage.setItem(profileKey('query_count'), qc);
+  showToast('✅ Scan complete!');
+}
+
+function clearScanner() {
+  document.getElementById('scanner-input').value = '';
+  document.getElementById('scanner-results').classList.add('hidden');
+}
+
+function saveScanConfig() {
+  const data = document.getElementById('scanner-input').value.trim();
+  if (!data) { showToast('Nothing to save', '#f87171'); return; }
+  const configs = getStore(profileKey('configs'));
+  configs.unshift({
+    id: Date.now(),
+    name: `Scan — ${new Date().toLocaleDateString()}`,
+    data, desc: 'Saved from Folder Scanner',
+    type: 'project',
+    created: new Date().toLocaleString()
+  });
+  setStore(profileKey('configs'), configs);
+  refreshStats();
+  showToast('✅ Scan saved to Configs!');
+}
+
+// ============================================================
+//  HIGH QUERY
+// ============================================================
+function runQuery() {
+  const input = document.getElementById('query-input').value.trim();
+  const type = document.getElementById('query-type').value;
+  const priority = document.getElementById('query-priority').value;
+  if (!input) { showToast('Enter a query first', '#f87171'); return; }
+
+  const log = document.getElementById('query-log');
+  const entry = document.createElement('div');
+  entry.className = 'folder-card';
+
+  const priorityColor = { high:'br', medium:'by', low:'bg' };
+  const typeEmoji = { analysis:'📊', research:'🔬', code:'💻', strategy:'🎯', summary:'📋', custom:'✏️' };
+
+  entry.innerHTML = `
+    <div class="flex items-start justify-between mb-2">
+      <div class="flex gap-2">
+        <span class="badge ${priorityColor[priority]}">${priority}</span>
+        <span class="badge bb">${typeEmoji[type]||'🔍'} ${type}</span>
+      </div>
+      <span class="text-xs text-zinc-600">${new Date().toLocaleTimeString()}</span>
+    </div>
+    <div class="text-sm font-bold mb-2">${input.substring(0,100)}${input.length>100?'...':''}</div>
+    <div class="result-box mt-2">
+✅ Query logged successfully.
+Type     : ${type}
+Priority : ${priority}
+Input    : ${input}
+Status   : Captured — Ready for external AI processing
+Timestamp: ${new Date().toLocaleString()}
+    </div>
+  `;
+
+  // Remove placeholder
+  const placeholder = log.querySelector('.text-zinc-600');
+  if (placeholder) placeholder.remove();
+  log.insertBefore(entry, log.firstChild);
+
+  // save to configs
+  const queries = getStore(profileKey('queries'));
+  queries.unshift({ id: Date.now(), input, type, priority, created: new Date().toLocaleString() });
+  setStore(profileKey('queries'), queries);
+
+  const qc = parseInt(localStorage.getItem(profileKey('query_count')) || '0') + 1;
+  localStorage.setItem(profileKey('query_count'), qc);
+  refreshStats();
+  showToast('⚡ Query logged!');
+}
+
+function saveQuery() {
+  const input = document.getElementById('query-input').value.trim();
+  if (!input) { showToast('Enter a query first', '#f87171'); return; }
+  const configs = getStore(profileKey('configs'));
+  configs.unshift({
+    id: Date.now(),
+    name: `Query — ${new Date().toLocaleDateString()}`,
+    data: input,
+    desc: `Type: ${document.getElementById('query-type').value}`,
+    type: 'custom',
+    created: new Date().toLocaleString()
+  });
+  setStore(profileKey('configs'), configs);
+  refreshStats();
+  showToast('✅ Query saved to Configs!');
+}
+
+function clearQuery() {
+  document.getElementById('query-input').value = '';
+}
+
+// ============================================================
+//  SETTINGS
+// ============================================================
+function saveSettings() {
+  const name = document.getElementById('settings-name').value.trim();
+  if (!name) { showToast('Enter a name', '#f87171'); return; }
+  document.getElementById('sidebar-name').textContent = name;
+  document.getElementById('welcome-name').textContent = `● ${name}`;
+  document.getElementById('dash-greeting').textContent = `Welcome back, ${name} 👋`;
+  showToast('✅ Settings saved!');
+}
+
+function updateStorageInfo() {
+  const notes = getStore(profileKey('notes'));
+  const configs = getStore(profileKey('configs'));
+  const queries = getStore(profileKey('queries'));
+  const used = JSON.stringify(localStorage).length;
+  document.getElementById('storage-info').innerHTML = `
+    <div>📝 Notes: <span class="text-white">${notes.length}</span></div>
+    <div>💾 Configs: <span class="text-white">${configs.length}</span></div>
+    <div>🔍 Queries: <span class="text-white">${queries.length}</span></div>
+    <div>💿 Storage used: <span class="text-white">~${(used/1024).toFixed(1)} KB</span></div>
+  `;
+}
+
+function exportData() {
+  const data = {
+    profile: currentProfile,
+    exported: new Date().toISOString(),
+    notes: getStore(profileKey('notes')),
+    configs: getStore(profileKey('configs')),
+    queries: getStore(profileKey('queries'))
+  };
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `opt_console_${currentProfile}_${Date.now()}.json`;
+  a.click();
+  showToast('📤 Data exported!');
+}
+
+function importData() {
+  document.getElementById('import-file').click();
+}
+
+function handleImport(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    try {
+      const data = JSON.parse(e.target.result);
+      if (data.notes) setStore(profileKey('notes'), data.notes);
+      if (data.configs) setStore(profileKey('configs'), data.configs);
+      if (data.queries) setStore(profileKey('queries'), data.queries);
+      renderNotes();
+      renderConfigs();
+      refreshStats();
+      updateStorageInfo();
+      showToast('📥 Data imported!');
+    } catch {
+      showToast('❌ Invalid file format', '#f87171');
+    }
+  };
+  reader.readAsText(file);
+}
+
+function clearAllData() {
+  if (!confirm('Delete ALL data for this profile? This cannot be undone.')) return;
+  setStore(profileKey('notes'), []);
+  setStore(profileKey('configs'), []);
+  setStore(profileKey('queries'), []);
+  localStorage.setItem(profileKey('query_count'), '0');
+  renderNotes();
+  renderConfigs();
+  refreshStats();
+  updateStorageInfo();
+  showToast('🗑️ All data cleared');
+}
+
+// ============================================================
+//  MODALS
+// ============================================================
+function closeModal(id) {
+  document.getElementById(id).classList.add('hidden');
+}
+function closeModalOutside(event, id) {
+  if (event.target === document.getElementById(id)) closeModal(id);
+}
+
+// Keyboard shortcut: Escape closes modals
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    ['modal-note','modal-config','modal-view'].forEach(closeModal);
+  }
+});
+</script>
+</body>
+</html>
